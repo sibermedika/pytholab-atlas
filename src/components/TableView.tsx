@@ -1,7 +1,11 @@
 import React from 'react';
 import { Plant } from '../types/plant';
 import { usePlantContext } from '../context/PlantContext';
-import { getPubChemCompoundUrl, getSwissAdmeUrl } from '../services/pubchemService';
+import {
+  extractBinomialSpecies,
+  getPubChemTaxonomyUrl,
+  openSwissAdmeSimulation,
+} from '../services/pubchemService';
 import { ExternalLink, Eye, Bookmark, Edit3, Trash2 } from 'lucide-react';
 
 interface TableViewProps {
@@ -29,8 +33,8 @@ export const TableView: React.FC<TableViewProps> = ({
               <th className="py-3 px-3">Bagian Digunakan</th>
               <th className="py-3 px-3">Monografi</th>
               <th className="py-3 px-3">Indikasi Klinis</th>
-              <th className="py-3 px-3">Metabolit & CID</th>
-              <th className="py-3 px-3 text-center">PubChem / SwissADME</th>
+              <th className="py-3 px-3">Senyawa Aktif & SwissADME</th>
+              <th className="py-3 px-3 text-center">PubChem Taksonomi</th>
               <th className="py-3 px-3 text-center">Aksi</th>
             </tr>
           </thead>
@@ -88,16 +92,34 @@ export const TableView: React.FC<TableViewProps> = ({
                     </div>
                   </td>
 
-                  <td className="py-3 px-3 max-w-[160px]">
-                    {primaryCompound ? (
-                      <div>
-                        <div className="font-semibold text-stone-800 truncate">
-                          {primaryCompound.nama}
-                        </div>
-                        {primaryCompound.cid > 0 && (
-                          <span className="text-[10px] font-mono text-emerald-800">
-                            CID: {primaryCompound.cid}
-                          </span>
+                  <td className="py-3 px-3 max-w-[230px]">
+                    {plant.senyawaAktif && plant.senyawaAktif.length > 0 ? (
+                      <div className="space-y-1">
+                        {plant.senyawaAktif.slice(0, 2).map((met, idx) => (
+                          <div key={idx} className="flex items-center justify-between gap-1.5">
+                            <span className="font-semibold text-stone-800 truncate text-[11px]" title={met.nama}>
+                              {met.nama}
+                            </span>
+                            {met.smiles && (
+                              <button
+                                type="button"
+                                onClick={() => openSwissAdmeSimulation(met.smiles, met.nama)}
+                                className="px-1.5 py-0.5 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 rounded text-[10px] font-semibold border border-emerald-200 shrink-0 cursor-pointer"
+                                title={`Jalankan simulasi SwissADME untuk ${met.nama}`}
+                              >
+                                ADME
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {plant.senyawaAktif.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenDetail(plant)}
+                            className="text-[10px] text-stone-500 hover:text-emerald-800 font-mono"
+                          >
+                            +{plant.senyawaAktif.length - 2} senyawa lainnya
+                          </button>
                         )}
                       </div>
                     ) : (
@@ -106,31 +128,16 @@ export const TableView: React.FC<TableViewProps> = ({
                   </td>
 
                   <td className="py-3 px-3 text-center">
-                    <div className="flex items-center justify-center gap-1.5">
-                      {primaryCompound?.cid ? (
-                        <a
-                          href={getPubChemCompoundUrl(primaryCompound.cid)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1 text-blue-700 hover:bg-blue-50 rounded"
-                          title="PubChem"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      ) : null}
-
-                      {primaryCompound?.smiles ? (
-                        <a
-                          href={getSwissAdmeUrl(primaryCompound.smiles)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2 py-0.5 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 rounded text-[10px] font-semibold border border-emerald-200"
-                          title="Simulasi SwissADME"
-                        >
-                          ADME
-                        </a>
-                      ) : null}
-                    </div>
+                    <a
+                      href={getPubChemTaxonomyUrl(plant.namaLatin)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded text-[10px] font-semibold"
+                      title={`Buka taksonomi PubChem untuk ${extractBinomialSpecies(plant.namaLatin)}`}
+                    >
+                      <span>Taksonomi</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                   </td>
 
                   <td className="py-3 px-3 text-center">

@@ -49,13 +49,16 @@ export const PlantFormModal: React.FC<PlantFormModalProps> = ({
     initialPlant?.ciriMakroskopis || 'Karakteristik simplisia: rajangan bersih berbau khas aromatis, bebas jamur dan kotoran.'
   );
 
-  // Photos
+  // Photos & source metadata
   const [fotoTanamanSegar, setFotoTanamanSegar] = useState(
-    initialPlant?.fotoTanamanSegar || 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&auto=format&fit=crop&q=80'
+    initialPlant?.fotoTanamanSegar || 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Foeniculum_July_2011-1a.jpg/330px-Foeniculum_July_2011-1a.jpg'
   );
   const [fotoSimplisiaMakroskopis, setFotoSimplisiaMakroskopis] = useState(
-    initialPlant?.fotoSimplisiaMakroskopis || 'https://images.unsplash.com/photo-1509358271058-acd22cc93898?w=800&auto=format&fit=crop&q=80'
+    initialPlant?.fotoSimplisiaMakroskopis || 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Fenouil.jpg/500px-Fenouil.jpg'
   );
+  const [sumberFotoUrl, setSumberFotoUrl] = useState(initialPlant?.sumberFotoUrl || '');
+  const [sumberFotoLabel, setSumberFotoLabel] = useState(initialPlant?.sumberFotoLabel || '');
+  const [referensiSimplisia, setReferensiSimplisia] = useState(initialPlant?.referensiSimplisia || '');
 
   // Metabolites list
   const [senyawaAktif, setSenyawaAktif] = useState<Metabolite[]>(initialPlant?.senyawaAktif || []);
@@ -205,6 +208,9 @@ export const PlantFormModal: React.FC<PlantFormModalProps> = ({
       ciriMakroskopis,
       fotoTanamanSegar,
       fotoSimplisiaMakroskopis,
+      sumberFotoUrl: sumberFotoUrl.trim() || undefined,
+      sumberFotoLabel: sumberFotoLabel.trim() || undefined,
+      referensiSimplisia: referensiSimplisia.trim() || undefined,
       pubchemCid: pubchemCid || (senyawaAktif[0]?.cid ?? null),
       pubchemLink: pubchemCid ? `https://pubchem.ncbi.nlm.nih.gov/compound/${pubchemCid}` : undefined,
       senyawaAktif,
@@ -368,6 +374,7 @@ export const PlantFormModal: React.FC<PlantFormModalProps> = ({
                     src={fotoSimplisiaMakroskopis}
                     alt="Pratinjau Simplisia"
                     className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
                   />
                 </div>
                 <div className="space-y-1 pt-1">
@@ -404,6 +411,7 @@ export const PlantFormModal: React.FC<PlantFormModalProps> = ({
                     src={fotoTanamanSegar}
                     alt="Pratinjau Tanaman Segar"
                     className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
                   />
                 </div>
                 <div className="space-y-1 pt-1">
@@ -428,6 +436,46 @@ export const PlantFormModal: React.FC<PlantFormModalProps> = ({
                     </label>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Source URL & Reference metadata */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  URL Sumber Foto (Wikipedia / Wikimedia)
+                </label>
+                <input
+                  type="url"
+                  value={sumberFotoUrl}
+                  onChange={(e) => setSumberFotoUrl(e.target.value)}
+                  placeholder="https://en.wikipedia.org/wiki/..."
+                  className="w-full px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-stone-900 focus:outline-hidden focus:border-emerald-700"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  Label Sumber Foto
+                </label>
+                <input
+                  type="text"
+                  value={sumberFotoLabel}
+                  onChange={(e) => setSumberFotoLabel(e.target.value)}
+                  placeholder="Wikipedia: Curcuma longa"
+                  className="w-full px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-stone-900 focus:outline-hidden focus:border-emerald-700"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  Referensi Simplisia (FHI)
+                </label>
+                <input
+                  type="text"
+                  value={referensiSimplisia}
+                  onChange={(e) => setReferensiSimplisia(e.target.value)}
+                  placeholder="Ref. FHI II p. ..."
+                  className="w-full px-3 py-1.5 bg-stone-50 border border-stone-200 rounded-lg text-stone-900 focus:outline-hidden focus:border-emerald-700"
+                />
               </div>
             </div>
           </div>

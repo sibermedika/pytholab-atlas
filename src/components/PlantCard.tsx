@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Plant, Metabolite } from '../types/plant';
 import { usePlantContext } from '../context/PlantContext';
-import { getPubChemCompoundUrl, getSwissAdmeUrl } from '../services/pubchemService';
+import {
+  extractBinomialSpecies,
+  getPubChemCompoundUrl,
+  getPubChemTaxonomyUrl,
+  openSwissAdmeSimulation,
+} from '../services/pubchemService';
 import { 
   ExternalLink, 
   FlaskConical, 
@@ -42,15 +47,14 @@ export const PlantCard: React.FC<PlantCardProps> = ({
   } = usePlantContext();
 
   // Media preview toggle: 'fresh' (Tanaman Segar) vs 'simplisia' (Simplisia Makroskopis Kering)
-  const [activeMediaTab, setActiveMediaTab] = useState<'fresh' | 'simplisia'>('simplisia');
+  const [activeMediaTab, setActiveMediaTab] = useState<'fresh' | 'simplisia'>('fresh');
   const [imageError, setImageError] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   const isBookmarked = bookmarkedIds.includes(plant.id);
   const isSyncing = isSyncingId === plant.id;
 
-  // Primary compound for quick direct links
-  const primaryCompound: Metabolite | undefined = plant.senyawaAktif[0];
+  const taxonomySpecies = extractBinomialSpecies(plant.namaLatin);
   const activeImage = activeMediaTab === 'fresh' ? plant.fotoTanamanSegar : plant.fotoSimplisiaMakroskopis;
 
   const handleSyncPubChem = async (e: React.MouseEvent) => {
@@ -71,28 +75,29 @@ export const PlantCard: React.FC<PlantCardProps> = ({
     <div className="bg-white rounded-xl border border-stone-200/90 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group">
       {/* Visual Header / Media Preview Area */}
       <div className="relative aspect-16/10 bg-stone-100 overflow-hidden border-b border-stone-200/60">
-        <img
-          src={activeImage}
-          alt={`${plant.namaLokal} - ${activeMediaTab === 'fresh' ? 'Tanaman Segar' : 'Simplisia Makroskopis'}`}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103"
-          onError={() => setImageError(true)}
-          loading="lazy"
-        />
+        {!imageError ? (
+          <img
+            src={activeImage}
+            alt={`${plant.namaLokal} - ${activeMediaTab === 'fresh' ? 'Tanaman Segar' : 'Simplisia Makroskopis'}`}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-103"
+            onError={() => setImageError(true)}
+            referrerPolicy="no-referrer"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-stone-100 text-stone-500 px-4 text-center">
+            <span className="font-serif italic text-sm text-stone-700">{plant.namaLatin}</span>
+            <span className="text-[11px] text-stone-400 mt-1">Foto tidak dapat dimuat</span>
+          </div>
+        )}
 
         {/* Media Mode Switcher (Clean Segmented Tab) */}
         <div className="absolute top-2.5 left-2.5 z-10 flex items-center bg-stone-900/80 backdrop-blur-xs p-0.5 rounded-lg text-[11px] font-medium text-stone-200 shadow-sm border border-stone-700/50">
           <button
-            onClick={() => setActiveMediaTab('simplisia')}
-            className={`px-2 py-1 rounded-md transition-colors ${
-              activeMediaTab === 'simplisia'
-                ? 'bg-emerald-700 text-white font-semibold'
-                : 'hover:text-white text-stone-300'
-            }`}
-          >
-            Simplisia Makro
-          </button>
-          <button
-            onClick={() => setActiveMediaTab('fresh')}
+            onClick={() => {
+              setActiveMediaTab('fresh');
+              setImageError(false);
+            }}
             className={`px-2 py-1 rounded-md transition-colors ${
               activeMediaTab === 'fresh'
                 ? 'bg-emerald-700 text-white font-semibold'
@@ -100,6 +105,19 @@ export const PlantCard: React.FC<PlantCardProps> = ({
             }`}
           >
             Tanaman Segar
+          </button>
+          <button
+            onClick={() => {
+              setActiveMediaTab('simplisia');
+              setImageError(false);
+            }}
+            className={`px-2 py-1 rounded-md transition-colors ${
+              activeMediaTab === 'simplisia'
+                ? 'bg-emerald-700 text-white font-semibold'
+                : 'hover:text-white text-stone-300'
+            }`}
+          >
+            Simplisia Makro
           </button>
         </div>
 
@@ -138,6 +156,34 @@ export const PlantCard: React.FC<PlantCardProps> = ({
           <span className="text-stone-300 text-[10px] font-mono">{plant.sumberMonografi}</span>
         </div>
       </div>
+
+      {/* Image Source Attribution Bar */}
+      {(plant.sumberFotoUrl || (activeMediaTab === 'simplisia' && plant.referensiSimplisia)) && (
+        <div className="px-3.5 py-1.5 bg-stone-50/90 border-b border-stone-100 flex items-center justify-between gap-2 text-[10px] text-stone-500">
+          {activeMediaTab === 'simplisia' && plant.referensiSimplisia ? (
+            <span className="truncate font-mono text-stone-600" title={plant.referensiSimplisia}>
+              Ref: {plant.referensiSimplisia}
+            </span>
+          ) : (
+            <span className="truncate font-mono text-stone-500">
+              Sumber Foto
+            </span>
+          )}
+          {plant.sumberFotoUrl && (
+            <a
+              href={plant.sumberFotoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 text-emerald-800 hover:text-emerald-950 hover:underline font-medium shrink-0 max-w-[65%] truncate"
+              title={plant.sumberFotoUrl}
+            >
+              <span className="truncate">{plant.sumberFotoLabel || 'Wikipedia / Wikimedia'}</span>
+              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Main Body - Clean Directory View */}
       <div className="p-4 flex-1 flex flex-col justify-between space-y-3.5">
@@ -179,35 +225,61 @@ export const PlantCard: React.FC<PlantCardProps> = ({
             </div>
           </div>
 
-          {/* Senyawa Aktif Utama (Clean Marker Metabolites List) */}
+          {/* Senyawa Aktif Utama (Per-compound SwissADME & PubChem CID) */}
           <div className="mt-3 pt-2 border-t border-stone-100">
             <div className="flex items-center justify-between text-[10px] font-semibold text-stone-500 uppercase tracking-wider mb-1.5">
-              <span>Metabolit Sekunder / Senyawa Aktif</span>
-              {plant.pubchemCid && (
-                <span className="font-mono text-emerald-800 lowercase">
-                  CID: {plant.pubchemCid}
-                </span>
-              )}
+              <span>Senyawa Aktif & Simulasi SwissADME</span>
+              <span className="font-mono text-stone-400 normal-case">
+                {plant.senyawaAktif?.length || 0} senyawa
+              </span>
             </div>
 
             {plant.senyawaAktif && plant.senyawaAktif.length > 0 ? (
-              <div className="space-y-1">
-                {plant.senyawaAktif.slice(0, 3).map((met, idx) => (
-                  <div 
+              <div className="space-y-1.5">
+                {plant.senyawaAktif.slice(0, 3).map((met: Metabolite, idx: number) => (
+                  <div
                     key={idx}
-                    className="flex items-center justify-between text-xs py-1 px-2 rounded-md bg-stone-50 hover:bg-stone-100 transition-colors border border-stone-100"
+                    className="flex items-center justify-between gap-2 text-xs py-1.5 px-2 rounded-md bg-stone-50 hover:bg-stone-100/90 transition-colors border border-stone-200/70"
                   >
-                    <div className="truncate pr-2">
-                      <span className="font-semibold text-stone-800">{met.nama}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-stone-800 truncate">{met.nama}</span>
+                        {met.cid > 0 && (
+                          <a
+                            href={getPubChemCompoundUrl(met.cid)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[10px] font-mono text-blue-700 hover:underline shrink-0"
+                            title={`Lihat senyawa ${met.nama} (CID ${met.cid}) di PubChem`}
+                          >
+                            #{met.cid}
+                          </a>
+                        )}
+                      </div>
                       {met.peran && (
                         <span className="text-[10px] text-stone-500 block truncate">
                           {met.peran}
                         </span>
                       )}
                     </div>
-                    {met.cid > 0 && (
-                      <span className="text-[10px] font-mono text-stone-500 bg-white px-1.5 py-0.5 rounded border border-stone-200 shrink-0">
-                        {met.cid}
+
+                    {met.smiles ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openSwissAdmeSimulation(met.smiles, met.nama);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/90 text-[10px] font-semibold transition-colors shrink-0 cursor-pointer"
+                        title={`Jalankan simulasi SwissADME langsung untuk ${met.nama}`}
+                      >
+                        <span>SwissADME</span>
+                        <ExternalLink className="w-2.5 h-2.5 text-emerald-700" />
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-stone-400 font-mono shrink-0">
+                        No SMILES
                       </span>
                     )}
                   </div>
@@ -228,51 +300,20 @@ export const PlantCard: React.FC<PlantCardProps> = ({
           </div>
         )}
 
-        {/* Direct Navigation Links (PubChem & SwissADME) */}
+        {/* Direct Navigation: PubChem Plant Taxonomy (All Compounds) */}
         <div className="pt-2 border-t border-stone-100 space-y-2">
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            {/* Direct PubChem Link */}
-            {primaryCompound?.cid ? (
-              <a
-                href={getPubChemCompoundUrl(primaryCompound.cid)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 hover:bg-blue-100 text-blue-800 border border-blue-200/80 font-medium transition-colors text-center text-[11px]"
-                title={`Buka entri PubChem resmi untuk ${primaryCompound.nama}`}
-              >
-                <span>PubChem</span>
-                <ExternalLink className="w-3 h-3 text-blue-600" />
-              </a>
-            ) : (
-              <button
-                disabled
-                className="px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-400 text-[11px] font-medium cursor-not-allowed text-center"
-              >
-                PubChem N/A
-              </button>
-            )}
-
-            {/* Direct SwissADME Simulation Link */}
-            {primaryCompound?.smiles ? (
-              <a
-                href={getSwissAdmeUrl(primaryCompound.smiles)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 border border-emerald-200/80 font-medium transition-colors text-center text-[11px]"
-                title={`Kirim SMILES ${primaryCompound.nama} ke SwissADME untuk simulasi bioavailabilitas & farmakokinetik`}
-              >
-                <span>SwissADME</span>
-                <ExternalLink className="w-3 h-3 text-emerald-700" />
-              </a>
-            ) : (
-              <button
-                disabled
-                className="px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-400 text-[11px] font-medium cursor-not-allowed text-center"
-              >
-                SwissADME N/A
-              </button>
-            )}
-          </div>
+          <a
+            href={getPubChemTaxonomyUrl(plant.namaLatin)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50/80 hover:bg-blue-100 text-blue-900 border border-blue-200/90 font-medium transition-colors text-[11px]"
+            title={`Buka halaman taksonomi PubChem untuk ${taxonomySpecies} (seluruh daftar senyawa alami)`}
+          >
+            <span className="truncate">
+              PubChem Taksonomi (<span className="italic">{taxonomySpecies}</span>)
+            </span>
+            <ExternalLink className="w-3 h-3 text-blue-600 shrink-0" />
+          </a>
 
           {/* Primary View Action & Admin Controls */}
           <div className="flex items-center gap-1.5 pt-1">

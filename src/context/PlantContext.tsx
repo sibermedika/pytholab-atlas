@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Plant, UserRole, UserProfile } from '../types/plant';
 import { buildInitialPlants } from '../data/initialPlants';
+import { ATLAS_IMAGE_SOURCES } from '../data/atlasImageSources';
 import { autoFetchMetabolitesForPlant } from '../services/pubchemService';
 
 export const USER_PROFILES: Record<UserRole, UserProfile> = {
@@ -172,7 +173,24 @@ export const PlantProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.map((p: Plant) => {
+            const atlasSource = ATLAS_IMAGE_SOURCES[p.no];
+            if (!atlasSource) return p;
+
+            const isOldFreshPlaceholder =
+              !p.fotoTanamanSegar || p.fotoTanamanSegar.startsWith('https://images.unsplash.com/');
+            const isOldSimplisiaPlaceholder =
+              !p.fotoSimplisiaMakroskopis || p.fotoSimplisiaMakroskopis.startsWith('https://images.unsplash.com/');
+
+            return {
+              ...p,
+              fotoTanamanSegar: isOldFreshPlaceholder ? atlasSource.freshImg : p.fotoTanamanSegar,
+              fotoSimplisiaMakroskopis: isOldSimplisiaPlaceholder ? atlasSource.simplisiaImg : p.fotoSimplisiaMakroskopis,
+              sumberFotoUrl: p.sumberFotoUrl || atlasSource.sourceUrl,
+              sumberFotoLabel: p.sumberFotoLabel || atlasSource.sourceLabel,
+              referensiSimplisia: p.referensiSimplisia || atlasSource.simplisiaRef,
+            };
+          });
         }
       }
     } catch (e) {
@@ -422,6 +440,8 @@ export const PlantProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       'Indikasi Klinis',
       'Senyawa Aktif Utama',
       'PubChem CID',
+      'URL Foto Tanaman Segar',
+      'URL Sumber Foto',
       'Status Kurasi',
       'Terakhir Diperbarui'
     ];
@@ -437,6 +457,8 @@ export const PlantProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       `"${p.indikasiKlinis.join('; ').replace(/"/g, '""')}"`,
       `"${p.senyawaAktif.map(s => s.nama).join('; ').replace(/"/g, '""')}"`,
       p.pubchemCid || '',
+      `"${(p.fotoTanamanSegar || '').replace(/"/g, '""')}"`,
+      `"${(p.sumberFotoUrl || '').replace(/"/g, '""')}"`,
       p.statusKurasi,
       p.terakhirDiperbarui
     ]);

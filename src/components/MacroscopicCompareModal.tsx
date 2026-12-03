@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plant } from '../types/plant';
-import { X, SplitSquareVertical, ZoomIn, Info, CheckCircle2 } from 'lucide-react';
+import { X, SplitSquareVertical, ZoomIn, Info, CheckCircle2, ExternalLink } from 'lucide-react';
 
 interface MacroscopicCompareModalProps {
   plant: Plant;
@@ -75,6 +75,7 @@ export const MacroscopicCompareModal: React.FC<MacroscopicCompareModalProps> = (
                     zoomSimplisia ? 'scale-150 cursor-move' : 'cursor-pointer'
                   }`}
                   onClick={() => setZoomSimplisia(!zoomSimplisia)}
+                  referrerPolicy="no-referrer"
                 />
                 <div className="absolute bottom-2.5 left-2.5 bg-stone-900/80 backdrop-blur-xs text-white text-[11px] font-mono px-2.5 py-1 rounded">
                   Bagian: {plant.bagianDigunakan}
@@ -84,6 +85,11 @@ export const MacroscopicCompareModal: React.FC<MacroscopicCompareModalProps> = (
               <div className="p-3 bg-stone-800/60 rounded-xl border border-stone-700 text-xs text-stone-300 space-y-1">
                 <strong className="text-white block font-semibold">Karakteristik Organoleptik:</strong>
                 <p className="leading-relaxed">{plant.ciriMakroskopis}</p>
+                {plant.referensiSimplisia && (
+                  <p className="text-[11px] font-mono text-emerald-300/90 pt-1">
+                    Ref. FHI: {plant.referensiSimplisia}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -111,6 +117,7 @@ export const MacroscopicCompareModal: React.FC<MacroscopicCompareModalProps> = (
                     zoomFresh ? 'scale-150 cursor-move' : 'cursor-pointer'
                   }`}
                   onClick={() => setZoomFresh(!zoomFresh)}
+                  referrerPolicy="no-referrer"
                 />
                 <div className="absolute bottom-2.5 left-2.5 bg-stone-900/80 backdrop-blur-xs text-white text-[11px] font-mono px-2.5 py-1 rounded">
                   Famili: {plant.famili}
@@ -118,10 +125,21 @@ export const MacroscopicCompareModal: React.FC<MacroscopicCompareModalProps> = (
               </div>
 
               <div className="p-3 bg-stone-800/60 rounded-xl border border-stone-700 text-xs text-stone-300 space-y-1">
-                <strong className="text-white block font-semibold">Tatanan Taksonomi & Monografi:</strong>
+                <strong className="text-white block font-semibold">Tatanan Taksonomi & Sumber Foto:</strong>
                 <p className="leading-relaxed">
                   {plant.namaLatin} terdaftar resmi dalam {plant.sumberMonografi}. Diidentifikasi berdasarkan morfologi organ vegetatif dan generatif.
                 </p>
+                {plant.sumberFotoUrl && (
+                  <a
+                    href={plant.sumberFotoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline text-[11px] font-medium pt-1"
+                  >
+                    <span>{plant.sumberFotoLabel || plant.sumberFotoUrl}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             </div>
           </div>

@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Plant, Metabolite } from '../types/plant';
 import { usePlantContext } from '../context/PlantContext';
-import { getPubChemCompoundUrl, getSwissAdmeUrl } from '../services/pubchemService';
+import {
+  extractBinomialSpecies,
+  getPubChemCompoundUrl,
+  getPubChemTaxonomyUrl,
+  openSwissAdmeSimulation,
+} from '../services/pubchemService';
 import { 
   X, 
   ExternalLink, 
@@ -34,7 +39,7 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
 }) => {
   const { userProfile, isLoggedIn, bookmarkedIds, toggleBookmark, triggerPubChemSync, isSyncingId } = usePlantContext();
   const [activeTab, setActiveTab] = useState<'monograph' | 'metabolites' | 'macroscopic'>('monograph');
-  const [selectedPhoto, setSelectedPhoto] = useState<'simplisia' | 'fresh'>('simplisia');
+  const [selectedPhoto, setSelectedPhoto] = useState<'simplisia' | 'fresh'>('fresh');
   const [copiedSmilesIndex, setCopiedSmilesIndex] = useState<number | null>(null);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
 
@@ -177,20 +182,6 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold text-stone-700">
-                    <span>Foto Simplisia Makroskopis Kering</span>
-                    <span className="text-[11px] text-stone-500 font-mono">Spesimen Lab</span>
-                  </div>
-                  <div className="aspect-4/3 rounded-xl overflow-hidden border border-stone-200 bg-stone-100 relative group">
-                    <img
-                      src={plant.fotoSimplisiaMakroskopis}
-                      alt={`Simplisia ${plant.namaLokal}`}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-stone-700">
                     <span>Foto Tanaman Segar (Habitus)</span>
                     <span className="text-[11px] text-stone-500 font-mono">In Situ</span>
                   </div>
@@ -199,8 +190,44 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
                       src={plant.fotoTanamanSegar}
                       alt={`Tanaman Segar ${plant.namaLokal}`}
                       className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
                     />
                   </div>
+                  {plant.sumberFotoUrl && (
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 px-0.5">
+                      <span className="truncate font-mono">Sumber Atlas:</span>
+                      <a
+                        href={plant.sumberFotoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-800 hover:underline font-medium truncate"
+                        title={plant.sumberFotoUrl}
+                      >
+                        <span className="truncate">{plant.sumberFotoLabel || plant.sumberFotoUrl}</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-stone-700">
+                    <span>Foto Simplisia Makroskopis Kering</span>
+                    <span className="text-[11px] text-stone-500 font-mono">Spesimen Lab</span>
+                  </div>
+                  <div className="aspect-4/3 rounded-xl overflow-hidden border border-stone-200 bg-stone-100 relative group">
+                    <img
+                      src={plant.fotoSimplisiaMakroskopis}
+                      alt={`Simplisia ${plant.namaLokal}`}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                  {plant.referensiSimplisia && (
+                    <div className="text-[11px] text-stone-500 font-mono truncate px-0.5" title={plant.referensiSimplisia}>
+                      Ref. FHI: {plant.referensiSimplisia}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -285,23 +312,36 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-stone-50 p-4 rounded-xl border border-stone-200">
                 <div>
                   <h3 className="text-sm font-bold text-stone-900 font-serif">
-                    Profil Metabolit Sekunder Terverifikasi PUG-REST
+                    Profil Metabolit Sekunder & Simulasi SwissADME per Senyawa
                   </h3>
                   <p className="text-xs text-stone-500 mt-0.5">
-                    Data struktur, bobot molekul, dan Canonical SMILES siap simulasi ADME komputasional
+                    Klik &quot;Simulasi di SwissADME&quot; pada tiap senyawa untuk langsung menjalankan perhitungan ADME, atau buka Taksonomi PubChem untuk melihat seluruh senyawa spesies ini.
                   </p>
                 </div>
 
-                {isLoggedIn && (
-                  <button
-                    onClick={handleSync}
-                    disabled={isSyncing}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg shadow-xs transition-colors shrink-0"
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href={getPubChemTaxonomyUrl(plant.namaLatin)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors"
+                    title={`Buka seluruh daftar senyawa ${extractBinomialSpecies(plant.namaLatin)} di PubChem Taxonomy`}
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                    <span>Sinkronisasi Ulang PubChem</span>
-                  </button>
-                )}
+                    <span>Taksonomi PubChem ({extractBinomialSpecies(plant.namaLatin)})</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                  </a>
+
+                  {isLoggedIn && (
+                    <button
+                      onClick={handleSync}
+                      disabled={isSyncing}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-800 hover:bg-emerald-900 rounded-lg shadow-xs transition-colors"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+                      <span>Sinkronisasi Ulang PubChem</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {plant.senyawaAktif && plant.senyawaAktif.length > 0 ? (
@@ -345,15 +385,14 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
                           )}
 
                           {compound.smiles && (
-                            <a
-                              href={getSwissAdmeUrl(compound.smiles)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-800 text-white hover:bg-emerald-900 transition-colors shadow-xs"
+                            <button
+                              type="button"
+                              onClick={() => openSwissAdmeSimulation(compound.smiles, compound.nama)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-800 text-white hover:bg-emerald-900 transition-colors shadow-xs cursor-pointer"
                             >
                               <span>Simulasi di SwissADME</span>
                               <ExternalLink className="w-3.5 h-3.5 text-emerald-300" />
-                            </a>
+                            </button>
                           )}
                         </div>
                       </div>
@@ -429,20 +468,20 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
             <div className="space-y-6">
               <div className="flex items-center justify-center p-1 bg-stone-100 rounded-lg max-w-xs mx-auto text-xs font-medium">
                 <button
-                  onClick={() => setSelectedPhoto('simplisia')}
-                  className={`flex-1 py-1.5 px-3 rounded-md transition-colors ${
-                    selectedPhoto === 'simplisia' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
-                  }`}
-                >
-                  Simplisia Makroskopis
-                </button>
-                <button
                   onClick={() => setSelectedPhoto('fresh')}
                   className={`flex-1 py-1.5 px-3 rounded-md transition-colors ${
                     selectedPhoto === 'fresh' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
                   }`}
                 >
                   Tanaman Segar
+                </button>
+                <button
+                  onClick={() => setSelectedPhoto('simplisia')}
+                  className={`flex-1 py-1.5 px-3 rounded-md transition-colors ${
+                    selectedPhoto === 'simplisia' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600'
+                  }`}
+                >
+                  Simplisia Makroskopis
                 </button>
               </div>
 
@@ -452,9 +491,27 @@ export const PlantDetailModal: React.FC<PlantDetailModalProps> = ({
                   src={selectedPhoto === 'simplisia' ? plant.fotoSimplisiaMakroskopis : plant.fotoTanamanSegar}
                   alt={`${plant.namaLokal} - ${selectedPhoto}`}
                   className="max-h-full max-w-full object-contain"
+                  referrerPolicy="no-referrer"
                 />
-                <div className="absolute bottom-3 left-3 bg-stone-900/80 backdrop-blur-xs text-white px-3 py-1.5 rounded-lg text-xs font-mono">
-                  {selectedPhoto === 'simplisia' ? '🔬 Potongan Simplisia Makroskopis Kering' : '🌱 Habitus & Daun Tanaman Segar'}
+                <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="bg-stone-900/80 backdrop-blur-xs text-white px-3 py-1.5 rounded-lg text-xs font-mono">
+                    {selectedPhoto === 'simplisia'
+                      ? plant.referensiSimplisia
+                        ? `Simplisia · ${plant.referensiSimplisia}`
+                        : 'Potongan Simplisia Makroskopis Kering'
+                      : 'Habitus & Daun Tanaman Segar'}
+                  </div>
+                  {plant.sumberFotoUrl && (
+                    <a
+                      href={plant.sumberFotoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 bg-stone-900/85 hover:bg-stone-800 backdrop-blur-xs text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-700/70 transition-colors"
+                    >
+                      <span>{plant.sumberFotoLabel || 'Sumber Foto Wikipedia'}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
                 </div>
               </div>
 

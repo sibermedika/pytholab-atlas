@@ -306,12 +306,72 @@ export async function autoFetchMetabolitesForPlant(
 }
 
 /**
- * Direct SwissADME simulation URL generator
- * Format: http://www.swissadme.ch/index.php#smiles=<ENCODED_SMILES>
+ * Extract clean binomial scientific name (Genus species) for PubChem Taxonomy lookup.
+ * Example: "Andrographis paniculata (Burm.f.) Nees" -> "Andrographis paniculata"
+ * Example: "Nicolaia speciosa (Bl.) Horan / Etlingera elatior" -> "Etlingera elatior"
  */
-export function getSwissAdmeUrl(smiles: string): string {
-  if (!smiles) return 'http://www.swissadme.ch';
-  return `http://www.swissadme.ch/index.php#smiles=${encodeURIComponent(smiles.trim())}`;
+export function extractBinomialSpecies(namaLatin: string): string {
+  const raw = (namaLatin || '').trim();
+  if (!raw) return '';
+
+  // If a synonym separator "/" is present, prefer the accepted modern name after "/"
+  const preferred = raw.includes('/') ? raw.split('/').pop()!.trim() : raw;
+  const withoutParens = preferred.replace(/\(.*?\)/g, ' ').trim();
+  const tokens = withoutParens.split(/\s+/).filter(Boolean);
+
+  if (tokens.length >= 2) {
+    const genus = tokens[0].replace(/[.,;]+$/, '');
+    const species = tokens[1].replace(/[.,;]+$/, '');
+    return `${genus} ${species}`;
+  }
+  return withoutParens;
+}
+
+/**
+ * Direct PubChem Taxonomy URL generator for a plant species.
+ * Opens the plant's taxonomy page showing all registered chemicals / natural products.
+ */
+export function getPubChemTaxonomyUrl(namaLatin: string): string {
+  const binomial = extractBinomialSpecies(namaLatin);
+  if (!binomial) return 'https://pubchem.ncbi.nlm.nih.gov/';
+  return `https://pubchem.ncbi.nlm.nih.gov/taxonomy/${encodeURIComponent(binomial)}`;
+}
+
+/**
+ * Direct SwissADME submission via HTTP POST in a new tab.
+ * SwissADME ignores URL hash fragments (#smiles=...) and computes ADME predictions
+ * directly when receiving a POST payload with the `smiles` form field.
+ */
+export function openSwissAdmeSimulation(smiles: string, compoundName?: string): void {
+  const cleanSmiles = (smiles || '').trim();
+  if (!cleanSmiles || typeof document === 'undefined') return;
+
+  const cleanLabel = (compoundName || '').replace(/[\r\n\t]+/g, ' ').trim();
+  const smilesLine = cleanLabel ? `${cleanSmiles} ${cleanLabel}` : cleanSmiles;
+
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = 'https://www.swissadme.ch/index.php';
+  form.target = '_blank';
+  form.rel = 'noopener noreferrer';
+  form.style.display = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'hidden';
+  input.name = 'smiles';
+  input.value = smilesLine;
+
+  form.appendChild(input);
+  document.body.appendChild(form);
+  form.submit();
+  document.body.removeChild(form);
+}
+
+/**
+ * Fallback SwissADME homepage URL
+ */
+export function getSwissAdmeUrl(_smiles?: string): string {
+  return 'https://www.swissadme.ch/index.php';
 }
 
 /**

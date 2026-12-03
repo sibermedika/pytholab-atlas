@@ -20,6 +20,9 @@ export interface Plant {
   ciriMakroskopis: string;
   fotoTanamanSegar: string;
   fotoSimplisiaMakroskopis: string;
+  sumberFotoUrl?: string;
+  sumberFotoLabel?: string;
+  referensiSimplisia?: string;
   pubchemCid: number | null;
   pubchemLink?: string;
   senyawaAktif: Metabolite[];

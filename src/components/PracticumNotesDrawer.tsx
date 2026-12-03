@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { usePlantContext } from '../context/PlantContext';
 import { Plant } from '../types/plant';
-import { getPubChemCompoundUrl, getSwissAdmeUrl } from '../services/pubchemService';
+import {
+  extractBinomialSpecies,
+  getPubChemTaxonomyUrl,
+  openSwissAdmeSimulation,
+} from '../services/pubchemService';
 import { 
   X, 
   Bookmark, 
@@ -125,30 +129,31 @@ export const PracticumNotesDrawer: React.FC<PracticumNotesDrawerProps> = ({
                   </button>
                 </div>
 
-                {/* Quick actions for SwissADME and PubChem */}
-                <div className="flex items-center gap-2 text-xs">
-                  {plant.senyawaAktif[0]?.cid && (
-                    <a
-                      href={getPubChemCompoundUrl(plant.senyawaAktif[0].cid)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-blue-700 hover:underline flex items-center gap-1"
-                    >
-                      <span>PubChem ({plant.senyawaAktif[0].nama})</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
+                {/* Quick actions for PubChem Taxonomy and per-compound SwissADME */}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <a
+                    href={getPubChemTaxonomyUrl(plant.namaLatin)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] text-blue-700 hover:underline flex items-center gap-1 font-medium"
+                    title={`Buka taksonomi PubChem untuk ${extractBinomialSpecies(plant.namaLatin)}`}
+                  >
+                    <span>PubChem Taksonomi ({extractBinomialSpecies(plant.namaLatin)})</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
 
-                  {plant.senyawaAktif[0]?.smiles && (
-                    <a
-                      href={getSwissAdmeUrl(plant.senyawaAktif[0].smiles)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-emerald-800 hover:underline flex items-center gap-1 font-medium"
-                    >
-                      <span>SwissADME</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+                  {plant.senyawaAktif.slice(0, 2).map((met, idx) =>
+                    met.smiles ? (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => openSwissAdmeSimulation(met.smiles, met.nama)}
+                        className="px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>SwissADME: {met.nama}</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </button>
+                    ) : null
                   )}
                 </div>
 

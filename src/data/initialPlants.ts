@@ -1,14 +1,10 @@
 import { Plant, Metabolite } from '../types/plant';
 import { parseRawFhiCsv } from './rawFhiPlants';
 import { PLANT_ENRICHMENT_DB } from './phytochemicalDb';
+import { ATLAS_IMAGE_SOURCES } from './atlasImageSources';
 
-function getFallbackPhoto(plantName: string, part: string, type: 'fresh' | 'simplisia'): string {
-  // Use curated nature/botanical photography links with plant identifier query
-  if (type === 'fresh') {
-    return `https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=800&auto=format&fit=crop&q=80&sig=${encodeURIComponent(plantName + '-fresh')}`;
-  }
-  return `https://images.unsplash.com/photo-1509358271058-acd22cc93898?w=800&auto=format&fit=crop&q=80&sig=${encodeURIComponent(plantName + '-simplisia')}`;
-}
+const DEFAULT_BOTANICAL_FALLBACK =
+  'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Foeniculum_July_2011-1a.jpg/330px-Foeniculum_July_2011-1a.jpg';
 
 function deriveIndicationsFromFamilyAndPart(famili: string, bagian: string, namaLokal: string): string[] {
   const fLower = famili.toLowerCase();
@@ -73,6 +69,7 @@ export function buildInitialPlants(): Plant[] {
 
   return rawList.map((entry) => {
     const enrichment = PLANT_ENRICHMENT_DB[entry.no] || {};
+    const atlasSource = ATLAS_IMAGE_SOURCES[entry.no];
     const indikasiKlinis = enrichment.indikasiKlinis || deriveIndicationsFromFamilyAndPart(entry.famili, entry.bagian, entry.namaLokal);
     const senyawaAktif = enrichment.senyawaAktif || deriveMetabolitesFromFamily(entry.famili, entry.namaLatin);
     const primaryCid = senyawaAktif[0]?.cid || null;
@@ -80,8 +77,8 @@ export function buildInitialPlants(): Plant[] {
     const ciriMakroskopis = enrichment.ciriMakroskopis || 
       `Simplisia ${entry.bagian.toLowerCase().trim()} dari ${entry.namaLatin}. Karakteristik organoleptik: wujud berupa rajangan/potongan kering yang bersih, bau aromatis khas spesies, rasa agak kelat atau pahit, bebas dari bahan asing dan jamur. Sesuai baku mutu ${entry.sumber}.`;
 
-    const fotoTanamanSegar = enrichment.fotoTanamanSegar || getFallbackPhoto(entry.namaLokal, entry.bagian, 'fresh');
-    const fotoSimplisiaMakroskopis = enrichment.fotoSimplisiaMakroskopis || getFallbackPhoto(entry.namaLokal, entry.bagian, 'simplisia');
+    const fotoTanamanSegar = atlasSource?.freshImg || DEFAULT_BOTANICAL_FALLBACK;
+    const fotoSimplisiaMakroskopis = atlasSource?.simplisiaImg || fotoTanamanSegar;
 
     return {
       id: `FHI-${String(entry.no).padStart(3, '0')}`,
@@ -96,6 +93,9 @@ export function buildInitialPlants(): Plant[] {
       ciriMakroskopis,
       fotoTanamanSegar,
       fotoSimplisiaMakroskopis,
+      sumberFotoUrl: atlasSource?.sourceUrl,
+      sumberFotoLabel: atlasSource?.sourceLabel,
+      referensiSimplisia: atlasSource?.simplisiaRef,
       pubchemCid: primaryCid,
       pubchemLink: primaryCid ? `https://pubchem.ncbi.nlm.nih.gov/compound/${primaryCid}` : undefined,
       senyawaAktif,
